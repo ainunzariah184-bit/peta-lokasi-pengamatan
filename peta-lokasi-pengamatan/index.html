@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Lokasi Pengamatan Gambut Sabangau — H243600333</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div>
+        <h1>Peta Lokasi Pengamatan Gambut Sabangau</h1>
+        <p class="subtitle">Sistem Informasi Peringatan Dini Kebakaran Lahan Gambut · Siti Ainun Zariah (H243600333)</p>
+      </div>
+      <div class="badge-risk" id="headerBadge">Memuat data...</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="card kpi-card">
+        <span class="kpi-label">Total Pengamatan</span>
+        <strong class="kpi-value" id="kpiTotal">-</strong>
+        <span class="kpi-note" id="kpiMissing">-</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Muka Air Terakhir (Imputasi)</span>
+        <strong class="kpi-value" id="kpiLatestWT">-</strong>
+        <span class="kpi-note">Ambang kritis PP 57/2016: -0,4 m</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Proyeksi h=4 Hari</span>
+        <strong class="kpi-value" id="kpiProjWT">-</strong>
+        <span class="kpi-note" id="kpiProjRisk">-</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Imputasi Terbaik (WT)</span>
+        <strong class="kpi-value" id="kpiBestMethod">-</strong>
+        <span class="kpi-note" id="kpiBestRmse">-</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>1. Peta Lokasi Pengamatan Interaktif (Konsep Utama)</h2>
+        <span class="pill">Leaflet · OpenStreetMap</span>
+      </div>
+      <p class="muted">
+        Koordinat referensi Taman Nasional Sebangau, Kalimantan Tengah: <code>-2.3167, 113.9000</code>.
+      </p>
+      <div id="map" class="map-container"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>2. Data Deret Waktu & Imputasi (W1 & W2)</h2>
+        <div class="controls">
+          <label for="varSelect">Variabel:</label>
+          <select id="varSelect">
+            <option value="WT">Muka Air Tanah (WT)</option>
+            <option value="SM">Kelembapan Tanah (SM)</option>
+            <option value="Rf">Curah Hujan (Rf)</option>
+            <option value="Temp">Suhu (Temp)</option>
+          </select>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="tsChart"></canvas></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>3. Evaluasi Akurasi Imputasi ~10% Titik Tersembunyi (W3)</h2>
+        <button id="btnReEval" class="btn-secondary" type="button">Uji Acak Ulang</button>
+      </div>
+      <div class="table-wrap">
+        <table id="evalTable">
+          <thead>
+            <tr>
+              <th>Variabel</th>
+              <th>Titik Diuji</th>
+              <th>RMSE Linier</th>
+              <th>RMSE Moving Avg</th>
+              <th>MAPE Linier (%)</th>
+              <th>MAPE Moving Avg (%)</th>
+              <th>Metode Terbaik</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>4. Proyeksi Muka Air Tanah h=4 (W4)</h2>
+        <div class="chart-wrap chart-sm"><canvas id="projChart"></canvas></div>
+        <div class="table-wrap">
+          <table id="projTable">
+            <thead>
+              <tr><th>Langkah</th><th>Proyeksi WT (m)</th><th>Kelas Risiko</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>5. Aturan Klasifikasi Risiko & Tindakan (W5)</h2>
+        <ul class="rule-list">
+          <li><span class="dot dot-rendah"></span><strong>Rendah:</strong> WT > -0,2 m — Pemantauan rutin.</li>
+          <li><span class="dot dot-sedang"></span><strong>Sedang:</strong> -0,4 m < WT ≤ -0,2 m — Cek sekat kanal.</li>
+          <li><span class="dot dot-tinggi"></span><strong>Tinggi:</strong> -0,6 m < WT ≤ -0,4 m — Patroli titik rawan.</li>
+          <li><span class="dot dot-ekstrem"></span><strong>Ekstrem:</strong> WT ≤ -0,6 m — Siaga penuh & koordinasi BPBD.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>6. Tabel Data Pengamatan (W1)</h2>
+        <span class="muted" id="tableCount"></span>
+      </div>
+      <div class="table-wrap table-scroll">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th>#</th><th>Hari</th><th>WT (m)</th><th>SM (%)</th><th>Rf (mm)</th><th>Temp (°C)</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>7. Metodologi dan Keterbatasan (W6)</h2>
+      <p class="disclaimer">
+        Aplikasi web statis ini memproses dataset <code>sabangau_sample.csv</code> (192 pengamatan harian lahan gambut Sabangau, Kalimantan Tengah) langsung di peramban tanpa backend maupun login. Imputasi menggunakan interpolasi linier dan rata-rata bergerak (jendela 5 hari), evaluasi memakai penyembunyian acak ~10% nilai valid (RMSE & MAPE), dan proyeksi <em>h</em>=4 memakai regresi linier 14 titik terakhir. Ambang muka air tanah kritis -0,4 m mengacu pada PP No. 57 Tahun 2016 serta rujukan <em>peatfr</em> dan modul Syam'ani (2025). Aplikasi ini adalah purwarupa akademik dan <strong>bukan alat peringatan dini resmi</strong>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>UAS Sistem Informasi Kehutanan · Siti Ainun Zariah (H243600333)</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
